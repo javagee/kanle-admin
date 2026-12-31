@@ -10,12 +10,24 @@ interface Enrollment {
   lms_courses: { id: string; title: string; thumbnail_url: string | null; total_lessons: number } | null;
 }
 
+const SERVICE_META: Record<string, { label: string; sub: string; color: string; accent: string; thumb: string; emoji: string }> = {
+  epal: { label: "ePAL Books", sub: "English · Chinese · Malay · Math", color: "#7c3aed", accent: "#c4b5fd", thumb: "/epal-thumb.png", emoji: "📚" },
+  erge: { label: "ErGe Books 二哥", sub: "Chinese early literacy · Bilingual", color: "#059669", accent: "#6ee7b7", thumb: "/erge-thumb.png", emoji: "🎵" },
+};
+
 export default function SchoolDashboardPage() {
   const { slug }                        = useParams<{ slug: string }>();
   const [enrollments, setEnrollments]   = useState<Enrollment[]>([]);
   const [loading, setLoading]           = useState(true);
+  const [services, setServices]         = useState<string[]>([]);
+  const [studentName, setStudentName]   = useState("");
 
   useEffect(() => {
+    fetch(`/api/learn/services?tenant=${slug}`)
+      .then(r => { if (r.status === 401) { window.location.href = `/learn/${slug}/login`; throw new Error("auth"); } return r.json(); })
+      .then(d => { setServices(d.services ?? []); setStudentName(d.student?.name ?? ""); })
+      .catch(() => {});
+
     fetch("/api/learn/enroll")
       .then(r => { if (r.status === 401) { window.location.href = `/learn/${slug}/login`; throw new Error("auth"); } return r.json(); })
       .then(d => { setEnrollments(d.enrollments ?? []); setLoading(false); })
@@ -40,19 +52,53 @@ export default function SchoolDashboardPage() {
       </nav>
 
       <div className="max-w-4xl mx-auto px-4 py-10">
-        <h1 className="text-2xl font-bold text-white mb-2">My Learning</h1>
+        {/* Greeting */}
+        <h1 className="text-2xl font-bold text-white mb-1">
+          {studentName ? `Hello, ${studentName.split(" ")[0]}! 👋` : "My Learning"}
+        </h1>
         <p className="text-sm mb-8" style={{ color: "rgba(255,255,255,0.4)" }}>
-          {enrollments.length} course{enrollments.length !== 1 ? "s" : ""} enrolled
+          Ready to learn something today?
         </p>
 
+        {/* My Books — digital reader services */}
+        {services.length > 0 && (
+          <div className="mb-10">
+            <h2 className="text-white font-bold text-base mb-4">My Books</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {services.map(key => {
+                const m = SERVICE_META[key];
+                if (!m) return null;
+                return (
+                  <Link key={key} href={`/learn/${slug}/reader/${key}`}
+                    className="group flex overflow-hidden rounded-2xl transition-all hover:-translate-y-1"
+                    style={{ background: "rgba(255,255,255,0.05)", border: `1px solid ${m.color}55`, textDecoration: "none" }}>
+                    <div className="w-32 flex-shrink-0 overflow-hidden" style={{ height: 110 }}>
+                      <img src={m.thumb} alt={m.label} className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300" />
+                    </div>
+                    <div className="flex flex-col justify-center px-4 py-3 flex-1">
+                      <span className="text-xl mb-1">{m.emoji}</span>
+                      <h3 className="font-bold text-sm mb-0.5" style={{ color: m.accent }}>{m.label}</h3>
+                      <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>{m.sub}</p>
+                      <span className="mt-2 text-xs font-semibold" style={{ color: m.accent }}>Open →</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* LMS Courses */}
+        <h2 className="text-white font-bold text-base mb-4">
+          My Courses {enrollments.length > 0 && <span style={{ color: "rgba(255,255,255,0.35)", fontWeight: 400, fontSize: 13 }}>({enrollments.length} enrolled)</span>}
+        </h2>
+
         {loading ? (
-          <div className="text-center py-16" style={{ color: "rgba(255,255,255,0.35)" }}>Loading…</div>
+          <div className="text-center py-10" style={{ color: "rgba(255,255,255,0.35)" }}>Loading…</div>
         ) : enrollments.length === 0 ? (
-          <div className="text-center py-16">
-            <div className="text-5xl mb-4">📚</div>
-            <p className="text-white font-semibold mb-2">No courses yet</p>
-            <p className="text-sm mb-6" style={{ color: "rgba(255,255,255,0.4)" }}>Browse and enrol in a course to get started</p>
-            <Link href={`/learn/${slug}`} className="px-6 py-3 rounded-xl text-sm font-bold inline-block"
+          <div className="text-center py-10">
+            <p className="text-sm mb-4" style={{ color: "rgba(255,255,255,0.35)" }}>No courses enrolled yet</p>
+            <Link href={`/learn/${slug}`} className="px-5 py-2.5 rounded-xl text-sm font-bold inline-block"
               style={{ background: "linear-gradient(135deg,#c084fc,#7c3aed)", color: "#fff" }}>
               Browse courses
             </Link>

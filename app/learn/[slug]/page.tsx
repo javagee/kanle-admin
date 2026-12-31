@@ -16,6 +16,11 @@ const LEVEL_COLORS: Record<string, { bg: string; text: string }> = {
   advanced:     { bg: "rgba(248,113,113,0.15)", text: "#f87171" },
 };
 
+const SERVICE_META: Record<string, { label: string; sub: string; color: string; glow: string; thumb: string; emoji: string }> = {
+  epal: { label: "ePAL Books", sub: "English · Chinese · Malay · Math", color: "#7c3aed", glow: "rgba(124,58,237,0.3)", thumb: "/epal-thumb.png", emoji: "📚" },
+  erge: { label: "ErGe Books 二哥", sub: "Chinese early literacy · Bilingual", color: "#059669", glow: "rgba(5,150,105,0.3)", thumb: "/erge-thumb.png", emoji: "🎵" },
+};
+
 export default function SchoolCataloguePage() {
   const { slug }                    = useParams<{ slug: string }>();
   const [courses, setCourses]       = useState<Course[]>([]);
@@ -23,6 +28,7 @@ export default function SchoolCataloguePage() {
   const [search, setSearch]         = useState("");
   const [level, setLevel]           = useState("all");
   const [schoolName, setSchoolName] = useState("");
+  const [services, setServices]     = useState<string[]>([]);
 
   const load = async (q = search, l = level) => {
     const params = new URLSearchParams({ tenant: slug });
@@ -35,8 +41,14 @@ export default function SchoolCataloguePage() {
     setLoading(false);
   };
 
+  useEffect(() => {
+    load();
+    fetch(`/api/learn/services?tenant=${slug}`)
+      .then(r => r.json())
+      .then(d => { setServices(d.services ?? []); if (d.school_name) setSchoolName(d.school_name); })
+      .catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [slug]);
+  }, [slug]);
 
   return (
     <div style={{ minHeight: "100vh", background: "linear-gradient(135deg,#0d0820 0%,#1a1035 50%,#0d0820 100%)" }}>
@@ -76,6 +88,37 @@ export default function SchoolCataloguePage() {
           </button>
         </div>
       </div>
+
+      {/* Digital Book Services */}
+      {services.length > 0 && (
+        <div className="max-w-6xl mx-auto px-4 mb-10">
+          <h2 className="text-white font-bold text-lg mb-4">Digital Books</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {services.map(key => {
+              const m = SERVICE_META[key];
+              if (!m) return null;
+              return (
+                <Link key={key} href={`/learn/${slug}/login`}
+                  className="group flex overflow-hidden rounded-2xl transition-transform hover:-translate-y-1"
+                  style={{ background: "rgba(255,255,255,0.05)", border: `1px solid ${m.color}44`, boxShadow: `0 0 0 0 ${m.glow}` }}>
+                  <div className="w-40 flex-shrink-0 overflow-hidden" style={{ height: 130 }}>
+                    <img src={m.thumb} alt={m.label} className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300" />
+                  </div>
+                  <div className="flex flex-col justify-center px-5 py-4 flex-1">
+                    <div className="text-2xl mb-1">{m.emoji}</div>
+                    <h3 className="font-bold text-base mb-1" style={{ color: m.color === "#7c3aed" ? "#c4b5fd" : "#6ee7b7" }}>{m.label}</h3>
+                    <p className="text-xs mb-3" style={{ color: "rgba(255,255,255,0.45)" }}>{m.sub}</p>
+                    <span className="text-xs font-semibold px-3 py-1 rounded-full self-start"
+                      style={{ background: `${m.color}22`, color: m.color === "#7c3aed" ? "#c4b5fd" : "#6ee7b7", border: `1px solid ${m.color}44` }}>
+                      Login to access →
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="max-w-6xl mx-auto px-4 pb-16">
         {/* Level filter */}
